@@ -19,6 +19,7 @@ const WaveformPlayer = forwardRef(function WaveformPlayer({ audioUrl, timestamps
     },
     setPlaybackRate: (rate) => wsRef.current?.setPlaybackRate(rate),
     isPlaying: () => wsRef.current?.isPlaying() ?? false,
+    zoom: (pxPerSec) => wsRef.current?.zoom(pxPerSec),
   }))
 
   useEffect(() => {

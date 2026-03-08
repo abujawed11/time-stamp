@@ -16,8 +16,19 @@ export default function App() {
   const [offset, setOffset] = useState(0)
   const [surahNumber, setSurahNumber] = useState(1)
   const [reciter, setReciter] = useState('')
+  const [zoom, setZoom] = useState(0)
 
   const waveRef = useRef(null)
+
+  const ZOOM_MIN = 0
+  const ZOOM_MAX = 500
+  const ZOOM_STEP = 50
+
+  function handleZoomChange(value) {
+    const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value))
+    setZoom(clamped)
+    waveRef.current?.zoom(clamped)
+  }
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -53,6 +64,7 @@ export default function App() {
     setIsPlaying(false)
     setCurrentTime(0)
     setDuration(0)
+    setZoom(0)
   }
 
   function handlePlayPause() {
@@ -166,13 +178,50 @@ export default function App() {
               </button>
             </div>
 
-            <WaveformPlayer
-              ref={waveRef}
-              audioUrl={audio.url}
-              timestamps={timestamps}
-              onReady={(dur) => setDuration(dur)}
-              onTimeUpdate={(t) => setCurrentTime(t)}
-            />
+            <div className="bg-gray-800 rounded-xl overflow-hidden">
+              {/* Zoom toolbar */}
+              <div className="flex items-center gap-2 px-3 pt-2 pb-1">
+                <span className="text-gray-400 text-xs">Zoom:</span>
+                <button
+                  onClick={() => handleZoomChange(zoom - ZOOM_STEP)}
+                  disabled={zoom <= ZOOM_MIN}
+                  className="w-6 h-6 flex items-center justify-center rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-30 disabled:cursor-not-allowed text-white text-sm transition"
+                  title="Zoom out"
+                >−</button>
+                <input
+                  type="range"
+                  min={ZOOM_MIN} max={ZOOM_MAX} step={ZOOM_STEP}
+                  value={zoom}
+                  onChange={(e) => handleZoomChange(Number(e.target.value))}
+                  className="flex-1 accent-emerald-500 h-1"
+                />
+                <button
+                  onClick={() => handleZoomChange(zoom + ZOOM_STEP)}
+                  disabled={zoom >= ZOOM_MAX}
+                  className="w-6 h-6 flex items-center justify-center rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-30 disabled:cursor-not-allowed text-white text-sm transition"
+                  title="Zoom in"
+                >+</button>
+                <span className="text-gray-500 text-xs w-16 text-right">
+                  {zoom === 0 ? 'Fit' : `${zoom}px/s`}
+                </span>
+                {zoom > 0 && (
+                  <button
+                    onClick={() => handleZoomChange(0)}
+                    className="text-xs text-gray-400 hover:text-white transition"
+                    title="Reset zoom"
+                  >Reset</button>
+                )}
+              </div>
+
+              {/* Waveform */}
+              <WaveformPlayer
+                ref={waveRef}
+                audioUrl={audio.url}
+                timestamps={timestamps}
+                onReady={(dur) => setDuration(dur)}
+                onTimeUpdate={(t) => setCurrentTime(t)}
+              />
+            </div>
 
             <AudioControls
               isPlaying={isPlaying}
