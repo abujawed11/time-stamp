@@ -1,9 +1,17 @@
-import { useEffect, useRef, useImperativeHandle, forwardRef } from 'react'
+import { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
 
-const WaveformPlayer = forwardRef(function WaveformPlayer({ audioUrl, timestamps, onReady, onTimeUpdate }, ref) {
-  const containerRef = useRef(null)
+const WaveformPlayer = forwardRef(function WaveformPlayer(
+  { audioUrl, timestamps, onReady, onTimeUpdate, currentTime, duration },
+  ref
+) {
+  const outerRef = useRef(null)
+  const waveContainerRef = useRef(null)
   const wsRef = useRef(null)
+  const wrapperRef = useRef(null)       // ws.getWrapper() — inner div whose width = zoom * duration
+  const [totalWidth, setTotalWidth] = useState(0)   // tracks waveform width reactively
+  const [scrollLeft, setScrollLeft] = useState(0)   // tracks horizontal scroll reactively
+  const [isDragging, setIsDragging] = useState(false)
 
   useImperativeHandle(ref, () => ({
     play: () => wsRef.current?.play(),
@@ -14,8 +22,8 @@ const WaveformPlayer = forwardRef(function WaveformPlayer({ audioUrl, timestamps
     seek: (seconds) => {
       const ws = wsRef.current
       if (!ws) return
-      const duration = ws.getDuration()
-      if (duration > 0) ws.seekTo(Math.max(0, Math.min(1, seconds / duration)))
+      const dur = ws.getDuration()
+      if (dur > 0) ws.seekTo(Math.max(0, Math.min(1, seconds / dur)))
     },
     setPlaybackRate: (rate) => wsRef.current?.setPlaybackRate(rate),
     isPlaying: () => wsRef.current?.isPlaying() ?? false,
@@ -23,13 +31,17 @@ const WaveformPlayer = forwardRef(function WaveformPlayer({ audioUrl, timestamps
   }))
 
   useEffect(() => {
-    if (!audioUrl || !containerRef.current) return
+    if (!audioUrl || !waveContainerRef.current) return
+
+    const container = waveContainerRef.current
+    let cleanup = () => {}
 
     const ws = WaveSurfer.create({
-      container: containerRef.current,
+      container,
       waveColor: '#4ade80',
       progressColor: '#16a34a',
-      cursorColor: '#facc15',
+      cursorColor: 'transparent',
+      cursorWidth: 0,
       height: 100,
       barWidth: 2,
       barGap: 1,
@@ -42,59 +54,120 @@ const WaveformPlayer = forwardRef(function WaveformPlayer({ audioUrl, timestamps
 
     ws.on('ready', () => {
       wsRef.current = ws
+
+      const wrapper = ws.getWrapper()
+      wrapperRef.current = wrapper
+
+      // Set initial width
+      setTotalWidth(wrapper.scrollWidth)
+
+      // ResizeObserver fires whenever zoom changes the wrapper width
+      const ro = new ResizeObserver(() => {
+        setTotalWidth(wrapper.scrollWidth)
+      })
+      ro.observe(wrapper)
+
+      // wrapper.parentElement is the scroll container inside WaveSurfer's Shadow DOM.
+      // Scroll events don't cross shadow boundaries, so we attach directly to it.
+      const scrollEl = wrapper.parentElement
+      const onScroll = () => setScrollLeft(scrollEl.scrollLeft)
+      scrollEl?.addEventListener('scroll', onScroll)
+
+      cleanup = () => {
+        ro.disconnect()
+        scrollEl?.removeEventListener('scroll', onScroll)
+      }
+
       onReady?.(ws.getDuration())
     })
 
-    ws.on('audioprocess', () => {
-      onTimeUpdate?.(ws.getCurrentTime())
-    })
-
-    ws.on('seek', () => {
-      onTimeUpdate?.(ws.getCurrentTime())
-    })
+    ws.on('audioprocess', () => onTimeUpdate?.(ws.getCurrentTime()))
+    ws.on('seek', () => onTimeUpdate?.(ws.getCurrentTime()))
 
     return () => {
+      cleanup()
       ws.destroy()
       wsRef.current = null
+      wrapperRef.current = null
+      setTotalWidth(0)
+      setScrollLeft(0)
     }
   }, [audioUrl])
 
-  return (
-    <div className="relative">
-      <div ref={containerRef} className="w-full rounded-lg overflow-hidden bg-gray-800 px-2 py-1" />
+  // Cursor pixel position in the visible area
+  const cursorPx = duration > 0 && totalWidth > 0
+    ? (currentTime / duration) * totalWidth - scrollLeft
+    : -1
 
-      {/* Timestamp markers overlay */}
-      {timestamps.length > 0 && wsRef.current && (
-        <TimestampMarkers
-          timestamps={timestamps}
-          duration={wsRef.current.getDuration()}
+  // --- Drag via Pointer Capture — reliable, no window listeners needed ---
+  function handlePointerDown(e) {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setIsDragging(true)
+  }
+
+  function handlePointerMove(e) {
+    if (e.buttons === 0 || !outerRef.current || !wsRef.current || !wrapperRef.current) return
+    const rect = outerRef.current.getBoundingClientRect()
+    const currentScroll = wrapperRef.current.parentElement?.scrollLeft ?? 0
+    const mouseX = e.clientX - rect.left + currentScroll
+    const total = wrapperRef.current.scrollWidth
+    const ratio = Math.max(0, Math.min(1, mouseX / total))
+    wsRef.current.seekTo(ratio)
+  }
+
+  function handlePointerUp(e) {
+    e.currentTarget.releasePointerCapture(e.pointerId)
+    setIsDragging(false)
+  }
+
+  return (
+    <div ref={outerRef} className="relative select-none">
+      {/* WaveSurfer mounts here */}
+      <div ref={waveContainerRef} className="w-full bg-gray-800" />
+
+      {/* Cursor vertical line */}
+      {cursorPx >= 0 && (
+        <div
+          className="absolute top-0 h-full w-0.5 bg-yellow-400 opacity-90 pointer-events-none"
+          style={{ left: `${cursorPx}px`, transform: 'translateX(-50%)' }}
         />
+      )}
+
+      {/* Drag handle circle — at top, pointer capture drag */}
+      {cursorPx >= 0 && (
+        <div
+          className={`absolute z-10 w-4 h-4 rounded-full bg-yellow-400 border-2 border-white shadow-lg transition-transform duration-75
+            ${isDragging ? 'cursor-grabbing scale-125 ring-2 ring-yellow-300/60' : 'cursor-grab hover:scale-110'}`}
+          style={{ left: `${cursorPx}px`, top: '4px', transform: 'translateX(-50%)' }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        />
+      )}
+
+      {/* Timestamp markers — pixel-accurate at any zoom level */}
+      {timestamps.length > 0 && duration > 0 && totalWidth > 0 && (
+        <div className="absolute top-0 left-0 right-0 h-full pointer-events-none overflow-hidden">
+          {timestamps.map((ts) => {
+            const px = (ts.time / duration) * totalWidth - scrollLeft
+            return (
+              <div
+                key={ts.ayah}
+                className="absolute top-0 h-full"
+                style={{ left: `${px}px`, transform: 'translateX(-50%)' }}
+              >
+                <div className="w-0.5 h-full bg-orange-400 opacity-70" />
+                <span className="absolute top-1 left-1 text-orange-300 text-xs font-bold bg-gray-900/70 px-1 rounded whitespace-nowrap">
+                  {ts.ayah}
+                </span>
+              </div>
+            )
+          })}
+        </div>
       )}
     </div>
   )
 })
-
-function TimestampMarkers({ timestamps, duration }) {
-  if (!duration) return null
-  return (
-    <div className="absolute top-0 left-2 right-2 h-full pointer-events-none">
-      {timestamps.map((ts) => {
-        const left = (ts.time / duration) * 100
-        return (
-          <div
-            key={ts.ayah}
-            className="absolute top-0 h-full flex flex-col items-center"
-            style={{ left: `${left}%` }}
-          >
-            <div className="w-0.5 h-full bg-yellow-400 opacity-80" />
-            <span className="absolute top-1 text-yellow-300 text-xs font-bold bg-gray-900/70 px-1 rounded">
-              {ts.ayah}
-            </span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
 
 export default WaveformPlayer

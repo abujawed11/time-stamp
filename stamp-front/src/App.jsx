@@ -218,6 +218,8 @@ export default function App() {
                 ref={waveRef}
                 audioUrl={audio.url}
                 timestamps={timestamps}
+                currentTime={currentTime}
+                duration={duration}
                 onReady={(dur) => setDuration(dur)}
                 onTimeUpdate={(t) => setCurrentTime(t)}
               />
