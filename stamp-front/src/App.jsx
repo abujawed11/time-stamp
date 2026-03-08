@@ -1,0 +1,214 @@
+import { useState, useRef, useEffect } from 'react'
+import AudioUploader from './components/AudioUploader'
+import WaveformPlayer from './components/WaveformPlayer'
+import AudioControls from './components/AudioControls'
+import TimestampControls from './components/TimestampControls'
+import TimestampList from './components/TimestampList'
+import ExportPanel from './components/ExportPanel'
+
+export default function App() {
+  const [audio, setAudio] = useState(null)
+  const [timestamps, setTimestamps] = useState([])
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [speed, setSpeed] = useState(1)
+  const [offset, setOffset] = useState(0)
+  const [surahNumber, setSurahNumber] = useState(1)
+  const [reciter, setReciter] = useState('')
+
+  const waveRef = useRef(null)
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    function handleKey(e) {
+      if (!audio) return
+      const tag = e.target.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+
+      if (e.code === 'Space') {
+        e.preventDefault()
+        handlePlayPause()
+      } else if (e.code === 'KeyT') {
+        e.preventDefault()
+        handleAddTimestamp()
+      } else if (e.code === 'KeyZ') {
+        e.preventDefault()
+        handleUndo()
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault()
+        handleJump(-2)
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault()
+        handleJump(2)
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [audio, timestamps, offset, currentTime])
+
+  function handleFileLoad(audioData) {
+    setAudio(audioData)
+    setTimestamps([])
+    setIsPlaying(false)
+    setCurrentTime(0)
+    setDuration(0)
+  }
+
+  function handlePlayPause() {
+    if (!waveRef.current) return
+    waveRef.current.playPause()
+    setIsPlaying((prev) => !prev)
+  }
+
+  function handleJump(seconds) {
+    if (!waveRef.current) return
+    const newTime = currentTime + seconds
+    waveRef.current.seek(newTime)
+  }
+
+  function handleSpeedChange(s) {
+    setSpeed(s)
+    waveRef.current?.setPlaybackRate(s)
+  }
+
+  function handleAddTimestamp() {
+    if (!waveRef.current) return
+    const rawTime = waveRef.current.getCurrentTime()
+    const correctedTime = Math.max(0, rawTime + offset / 1000)
+    const nextAyah = timestamps.length + 1
+    const updated = [...timestamps, { ayah: nextAyah, time: parseFloat(correctedTime.toFixed(3)) }]
+    updated.sort((a, b) => a.time - b.time)
+    const renumbered = updated.map((ts, i) => ({ ...ts, ayah: i + 1 }))
+    setTimestamps(renumbered)
+  }
+
+  function handleUndo() {
+    setTimestamps((prev) => prev.slice(0, -1))
+  }
+
+  function handleDelete(ayah) {
+    const filtered = timestamps.filter((ts) => ts.ayah !== ayah)
+    const renumbered = filtered.map((ts, i) => ({ ...ts, ayah: i + 1 }))
+    setTimestamps(renumbered)
+  }
+
+  function handleEdit(ayah, newTime) {
+    const updated = timestamps.map((ts) =>
+      ts.ayah === ayah ? { ...ts, time: parseFloat(newTime.toFixed(3)) } : ts
+    )
+    updated.sort((a, b) => a.time - b.time)
+    const renumbered = updated.map((ts, i) => ({ ...ts, ayah: i + 1 }))
+    setTimestamps(renumbered)
+  }
+
+  function handleSeek(time) {
+    waveRef.current?.seek(time)
+    setCurrentTime(time)
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-900 text-white">
+      {/* Header */}
+      <header className="bg-gray-800 border-b border-gray-700 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center">
+            <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z" />
+            </svg>
+          </div>
+          <div>
+            <h1 className="font-bold text-lg leading-none">Surah Timestamp Creator</h1>
+            <p className="text-gray-400 text-xs">Manual timestamp editor</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 text-sm">
+          <div className="flex items-center gap-1.5">
+            <label className="text-gray-400">Surah:</label>
+            <input
+              type="number" min={1} max={114}
+              value={surahNumber}
+              onChange={(e) => setSurahNumber(Number(e.target.value))}
+              className="w-16 bg-gray-700 text-white px-2 py-1 rounded outline-none focus:ring-1 focus:ring-emerald-500 text-center"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label className="text-gray-400">Reciter:</label>
+            <input
+              type="text"
+              placeholder="e.g. Husary"
+              value={reciter}
+              onChange={(e) => setReciter(e.target.value)}
+              className="w-28 bg-gray-700 text-white px-2 py-1 rounded outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-6 py-6 space-y-5">
+        {!audio ? (
+          <AudioUploader onFileLoad={handleFileLoad} />
+        ) : (
+          <>
+            <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2 text-gray-300">
+                <svg className="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z" />
+                </svg>
+                <span className="font-medium">{audio.name}</span>
+              </div>
+              <button
+                onClick={() => { setAudio(null); setTimestamps([]) }}
+                className="text-gray-500 hover:text-red-400 transition text-xs"
+              >
+                Change file
+              </button>
+            </div>
+
+            <WaveformPlayer
+              ref={waveRef}
+              audioUrl={audio.url}
+              timestamps={timestamps}
+              onReady={(dur) => setDuration(dur)}
+              onTimeUpdate={(t) => setCurrentTime(t)}
+            />
+
+            <AudioControls
+              isPlaying={isPlaying}
+              currentTime={currentTime}
+              duration={duration}
+              speed={speed}
+              onPlayPause={handlePlayPause}
+              onJump={handleJump}
+              onSpeedChange={handleSpeedChange}
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
+                <TimestampControls
+                  offset={offset}
+                  canUndo={timestamps.length > 0}
+                  onAddTimestamp={handleAddTimestamp}
+                  onUndo={handleUndo}
+                  onOffsetChange={setOffset}
+                />
+                <ExportPanel
+                  timestamps={timestamps}
+                  surahNumber={surahNumber}
+                  reciter={reciter}
+                />
+              </div>
+              <TimestampList
+                timestamps={timestamps}
+                onDelete={handleDelete}
+                onEdit={handleEdit}
+                onSeek={handleSeek}
+              />
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  )
+}
