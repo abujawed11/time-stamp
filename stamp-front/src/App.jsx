@@ -191,7 +191,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-screen-xl mx-auto px-6 py-6">
+      <main className="px-4 py-6">
         {!audio ? (
           <AudioUploader onFileLoad={handleFileLoad} />
         ) : (
@@ -298,7 +298,7 @@ export default function App() {
 
             {/* ── Right: Quran page sticky sidebar ── */}
             {showQuranPage && (
-              <div className="w-72 shrink-0 sticky top-4 self-start">
+              <div className="w-[420px] shrink-0 sticky top-4 self-start">
                 <QuranPageViewer surahStartPage={SURAH_START_PAGES[surahNumber] ?? 1} />
               </div>
             )}
