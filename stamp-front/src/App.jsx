@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import AudioUploader from './components/AudioUploader'
+import SurahSelector from './components/SurahSelector'
 import WaveformPlayer from './components/WaveformPlayer'
 import AudioControls from './components/AudioControls'
 import TimestampControls from './components/TimestampControls'
@@ -20,6 +21,9 @@ export default function App() {
   const [reciter, setReciter] = useState('')
   const [zoom, setZoom] = useState(0)
   const [showQuranPage, setShowQuranPage] = useState(false)
+  const [showManualUpload, setShowManualUpload] = useState(false)
+  const [audioLoading, setAudioLoading] = useState(false)
+  const [audioLoadProgress, setAudioLoadProgress] = useState(0)
 
   const waveRef = useRef(null)
 
@@ -68,6 +72,36 @@ export default function App() {
     setCurrentTime(0)
     setDuration(0)
     setZoom(0)
+    setShowManualUpload(false)
+  }
+
+  async function handleSurahSelect({ url, name, surahNumber: num }) {
+    setAudioLoading(true)
+    setAudioLoadProgress(0)
+    try {
+      const response = await fetch(url)
+      const total = parseInt(response.headers.get('Content-Length') || '0', 10)
+      const reader = response.body.getReader()
+      const chunks = []
+      let received = 0
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        chunks.push(value)
+        received += value.length
+        if (total) setAudioLoadProgress(Math.round((received / total) * 100))
+      }
+      const blob = new Blob(chunks, { type: 'audio/mpeg' })
+      const blobUrl = URL.createObjectURL(blob)
+      setSurahNumber(num)
+      setShowQuranPage(true)
+      handleFileLoad({ url: blobUrl, blob, name })
+    } catch (err) {
+      console.error('Failed to load audio:', err)
+    } finally {
+      setAudioLoading(false)
+      setAudioLoadProgress(0)
+    }
   }
 
   function handlePlayPause() {
@@ -193,7 +227,45 @@ export default function App() {
 
       <main className="px-4 py-6">
         {!audio ? (
-          <AudioUploader onFileLoad={handleFileLoad} />
+          audioLoading ? (
+            /* ── Loading screen ── */
+            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+              <div className="w-16 h-16 rounded-full border-4 border-gray-700 border-t-emerald-500 animate-spin" />
+              <p className="text-white font-medium">Loading audio...</p>
+              {audioLoadProgress > 0 && (
+                <div className="w-64">
+                  <div className="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>Downloading</span>
+                    <span>{audioLoadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-200"
+                      style={{ width: `${audioLoadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : showManualUpload ? (
+            <div className="space-y-3">
+              <button
+                onClick={() => setShowManualUpload(false)}
+                className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+                Back to surah list
+              </button>
+              <AudioUploader onFileLoad={handleFileLoad} />
+            </div>
+          ) : (
+            <SurahSelector
+              onSelect={handleSurahSelect}
+              onManualUpload={() => setShowManualUpload(true)}
+            />
+          )
         ) : (
           <div className="flex gap-5 items-start">
 
@@ -207,10 +279,13 @@ export default function App() {
                 <span className="font-medium">{audio.name}</span>
               </div>
               <button
-                onClick={() => { setAudio(null); setTimestamps([]) }}
-                className="text-gray-500 hover:text-red-400 transition text-xs"
+                onClick={() => { setAudio(null); setTimestamps([]); setShowManualUpload(false) }}
+                className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-lg transition"
               >
-                Change file
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+                Change Surah
               </button>
             </div>
 
@@ -253,6 +328,7 @@ export default function App() {
               <WaveformPlayer
                 ref={waveRef}
                 audioUrl={audio.url}
+                audioBlob={audio.blob ?? null}
                 timestamps={timestamps}
                 currentTime={currentTime}
                 duration={duration}

@@ -3,7 +3,8 @@
     "allow": [
       "Bash(npm install:*)",
       "Read(//d/react/quran/quran-front/src/**)",
-      "Read(//d/react/quran/quran-front/**)"
+      "Read(//d/react/quran/quran-front/**)",
+      "Bash(cp:*)"
     ]
   }
 }

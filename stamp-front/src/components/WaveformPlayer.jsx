@@ -2,7 +2,7 @@ import { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 're
 import WaveSurfer from 'wavesurfer.js'
 
 const WaveformPlayer = forwardRef(function WaveformPlayer(
-  { audioUrl, timestamps, onReady, onTimeUpdate, currentTime, duration },
+  { audioUrl, audioBlob, timestamps, onReady, onTimeUpdate, currentTime, duration },
   ref
 ) {
   const outerRef = useRef(null)
@@ -47,10 +47,15 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
       barGap: 1,
       barRadius: 2,
       normalize: true,
-      backend: 'WebAudio',
     })
 
-    ws.load(audioUrl)
+    // Use loadBlob when a Blob is available — gives WaveSurfer direct access
+    // to the audio data for waveform rendering, bypassing any URL fetch issues
+    if (audioBlob) {
+      ws.loadBlob(audioBlob)
+    } else {
+      ws.load(audioUrl)
+    }
 
     ws.on('ready', () => {
       wsRef.current = ws
@@ -92,7 +97,7 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
       setTotalWidth(0)
       setScrollLeft(0)
     }
-  }, [audioUrl])
+  }, [audioUrl, audioBlob])
 
   // Cursor pixel position in the visible area
   const cursorPx = duration > 0 && totalWidth > 0
