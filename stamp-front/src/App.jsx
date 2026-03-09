@@ -395,6 +395,7 @@ export default function App() {
                 duration={duration}
                 onReady={(dur) => setDuration(dur)}
                 onTimeUpdate={(t) => setCurrentTime(t)}
+                onMarkerEdit={handleEdit}
               />
             </div>
 

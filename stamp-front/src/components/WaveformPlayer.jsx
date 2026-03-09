@@ -2,7 +2,7 @@ import { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 're
 import WaveSurfer from 'wavesurfer.js'
 
 const WaveformPlayer = forwardRef(function WaveformPlayer(
-  { audioUrl, audioBlob, timestamps, onReady, onTimeUpdate, currentTime, duration },
+  { audioUrl, audioBlob, timestamps, onReady, onTimeUpdate, onMarkerEdit, currentTime, duration },
   ref
 ) {
   const outerRef = useRef(null)
@@ -14,6 +14,7 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
   const [isDragging, setIsDragging] = useState(false)
   const [waveLoading, setWaveLoading] = useState(false)
   const [waveProgress, setWaveProgress] = useState(0)
+  const [draggingMarker, setDraggingMarker] = useState(null)
 
   useImperativeHandle(ref, () => ({
     play: () => wsRef.current?.play(),
@@ -135,6 +136,34 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
     setIsDragging(false)
   }
 
+  // ── Marker drag ───────────────────────────────────────────────────────────
+  function markerPxToTime(clientX) {
+    if (!outerRef.current || !wrapperRef.current) return null
+    const rect = outerRef.current.getBoundingClientRect()
+    const scroll = wrapperRef.current.parentElement?.scrollLeft ?? 0
+    const mouseX = clientX - rect.left + scroll
+    const total = wrapperRef.current.scrollWidth
+    const ratio = Math.max(0, Math.min(1, mouseX / total))
+    return parseFloat((ratio * (wsRef.current?.getDuration() ?? 0)).toFixed(3))
+  }
+
+  function handleMarkerPointerDown(e, ayah) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setDraggingMarker(ayah)
+  }
+
+  function handleMarkerPointerMove(e, ayah) {
+    if (e.buttons === 0 || draggingMarker !== ayah) return
+    const newTime = markerPxToTime(e.clientX)
+    if (newTime !== null) onMarkerEdit?.(ayah, newTime)
+  }
+
+  function handleMarkerPointerUp(e) {
+    e.currentTarget.releasePointerCapture(e.pointerId)
+    setDraggingMarker(null)
+  }
+
   return (
     <div ref={outerRef} className="relative select-none">
       {/* WaveSurfer mounts here */}
@@ -181,19 +210,37 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
         />
       )}
 
-      {/* Timestamp markers — pixel-accurate at any zoom level */}
+      {/* Timestamp markers — draggable */}
       {timestamps.length > 0 && duration > 0 && totalWidth > 0 && (
-        <div className="absolute top-0 left-0 right-0 h-full pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-full overflow-hidden pointer-events-none">
           {timestamps.map((ts) => {
             const px = (ts.time / duration) * totalWidth - scrollLeft
+            const isMe = draggingMarker === ts.ayah
             return (
               <div
                 key={ts.ayah}
-                className="absolute top-0 h-full"
-                style={{ left: `${px}px`, transform: 'translateX(-50%)' }}
+                className={`absolute top-0 h-full pointer-events-auto select-none
+                  ${isMe ? 'cursor-ew-resize z-20' : 'cursor-ew-resize z-10'}`}
+                style={{ left: `${px}px`, transform: 'translateX(-50%)', width: '16px' }}
+                onPointerDown={(e) => handleMarkerPointerDown(e, ts.ayah)}
+                onPointerMove={(e) => handleMarkerPointerMove(e, ts.ayah)}
+                onPointerUp={handleMarkerPointerUp}
               >
-                <div className="w-0.5 h-full bg-orange-400 opacity-70" />
-                <span className="absolute top-1 left-1 text-orange-300 text-xs font-bold bg-gray-900/70 px-1 rounded whitespace-nowrap">
+                {/* Visible line */}
+                <div
+                  className={`absolute top-0 h-full mx-auto transition-colors
+                    ${isMe ? 'bg-orange-300 w-0.5' : 'bg-orange-400 opacity-70 w-0.5'}`}
+                  style={{ left: '50%', transform: 'translateX(-50%)' }}
+                />
+                {/* Drag handle diamond at top */}
+                <div
+                  className={`absolute w-2.5 h-2.5 rotate-45 border-2 bg-gray-900
+                    ${isMe ? 'border-orange-200 scale-125' : 'border-orange-400'}
+                    transition-transform`}
+                  style={{ left: '50%', top: '6px', transform: 'translateX(-50%) rotate(45deg)' }}
+                />
+                {/* Ayah label */}
+                <span className="absolute top-6 left-1/2 -translate-x-1/2 text-orange-300 text-xs font-bold bg-gray-900/70 px-1 rounded whitespace-nowrap">
                   {ts.ayah}
                 </span>
               </div>
