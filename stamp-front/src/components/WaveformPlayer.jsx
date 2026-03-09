@@ -12,6 +12,8 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
   const [totalWidth, setTotalWidth] = useState(0)   // tracks waveform width reactively
   const [scrollLeft, setScrollLeft] = useState(0)   // tracks horizontal scroll reactively
   const [isDragging, setIsDragging] = useState(false)
+  const [waveLoading, setWaveLoading] = useState(false)
+  const [waveProgress, setWaveProgress] = useState(0)
 
   useImperativeHandle(ref, () => ({
     play: () => wsRef.current?.play(),
@@ -49,6 +51,10 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
       normalize: true,
     })
 
+    setWaveLoading(true)
+    setWaveProgress(0)
+    ws.on('loading', (pct) => setWaveProgress(pct))
+
     // Use loadBlob when a Blob is available — gives WaveSurfer direct access
     // to the audio data for waveform rendering, bypassing any URL fetch issues
     if (audioBlob) {
@@ -58,6 +64,7 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
     }
 
     ws.on('ready', () => {
+      setWaveLoading(false)
       wsRef.current = ws
 
       const wrapper = ws.getWrapper()
@@ -96,6 +103,8 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
       wrapperRef.current = null
       setTotalWidth(0)
       setScrollLeft(0)
+      setWaveLoading(false)
+      setWaveProgress(0)
     }
   }, [audioUrl, audioBlob])
 
@@ -130,6 +139,27 @@ const WaveformPlayer = forwardRef(function WaveformPlayer(
     <div ref={outerRef} className="relative select-none">
       {/* WaveSurfer mounts here */}
       <div ref={waveContainerRef} className="w-full bg-gray-800" />
+
+      {/* Waveform decode loading overlay */}
+      {waveLoading && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 gap-2">
+          <div className="flex items-center gap-2 text-gray-300 text-sm">
+            <svg className="w-4 h-4 animate-spin text-emerald-400" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+            </svg>
+            Rendering waveform{waveProgress > 0 ? ` — ${waveProgress}%` : '…'}
+          </div>
+          {waveProgress > 0 && (
+            <div className="w-48 h-1 bg-gray-700 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-150"
+                style={{ width: `${waveProgress}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Cursor vertical line */}
       {cursorPx >= 0 && (

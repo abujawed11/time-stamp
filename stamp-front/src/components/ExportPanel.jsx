@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function ExportPanel({ timestamps, surahNumber, reciter }) {
+export default function ExportPanel({ timestamps, surahNumber, reciter, onSavedToProject }) {
   const [copied, setCopied] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null) // null | 'saving' | 'saved' | 'error'
 
@@ -57,6 +57,7 @@ export default function ExportPanel({ timestamps, surahNumber, reciter }) {
       })
       if (!res.ok) throw new Error(await res.text())
       setSaveStatus('saved')
+      onSavedToProject?.()
       setTimeout(() => setSaveStatus(null), 3000)
     } catch {
       setSaveStatus('error')
