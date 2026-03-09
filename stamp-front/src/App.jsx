@@ -5,6 +5,8 @@ import AudioControls from './components/AudioControls'
 import TimestampControls from './components/TimestampControls'
 import TimestampList from './components/TimestampList'
 import ExportPanel from './components/ExportPanel'
+import QuranPageViewer from './components/QuranPageViewer'
+import { SURAH_START_PAGES } from './data/surahPages'
 
 export default function App() {
   const [audio, setAudio] = useState(null)
@@ -17,6 +19,7 @@ export default function App() {
   const [surahNumber, setSurahNumber] = useState(1)
   const [reciter, setReciter] = useState('')
   const [zoom, setZoom] = useState(0)
+  const [showQuranPage, setShowQuranPage] = useState(false)
 
   const waveRef = useRef(null)
 
@@ -155,14 +158,36 @@ export default function App() {
               className="w-28 bg-gray-700 text-white px-2 py-1 rounded outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
+
+          {/* Quran page toggle — in header */}
+          {audio && (
+            <button
+              onClick={() => setShowQuranPage((v) => !v)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs transition
+                ${showQuranPage
+                  ? 'bg-emerald-700 border-emerald-600 text-white'
+                  : 'bg-gray-700 border-gray-600 text-gray-300 hover:border-emerald-500 hover:text-white'
+                }`}
+              title="Toggle Quran page viewer"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+              Quran Page
+            </button>
+          )}
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-6 space-y-5">
+      <main className="max-w-screen-xl mx-auto px-6 py-6">
         {!audio ? (
           <AudioUploader onFileLoad={handleFileLoad} />
         ) : (
-          <>
+          <div className="flex gap-5 items-start">
+
+            {/* ── Left: main editor ── */}
+            <div className="flex-1 min-w-0 space-y-5">
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center gap-2 text-gray-300">
                 <svg className="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20">
@@ -257,7 +282,16 @@ export default function App() {
                 onSeek={handleSeek}
               />
             </div>
-          </>
+            </div>
+
+            {/* ── Right: Quran page sticky sidebar ── */}
+            {showQuranPage && (
+              <div className="w-72 shrink-0 sticky top-4 self-start">
+                <QuranPageViewer surahStartPage={SURAH_START_PAGES[surahNumber] ?? 1} />
+              </div>
+            )}
+
+          </div>
         )}
       </main>
     </div>

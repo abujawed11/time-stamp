@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Read(//d/react/quran/quran-front/src/**)",
+      "Read(//d/react/quran/quran-front/**)"
     ]
   }
 }
