@@ -3,10 +3,17 @@ import { useState } from 'react'
 export default function ExportPanel({ timestamps, surahNumber, reciter }) {
   const [copied, setCopied] = useState(false)
 
+  function serializeTs(ts) {
+    const count = ts.count ?? 1
+    const entry = { ayah: ts.ayah, time: ts.time }
+    if (count > 1) entry.ayahEnd = ts.ayah + count - 1
+    return entry
+  }
+
   const jsonData = {
     surah: surahNumber,
     reciter: reciter || 'Unknown',
-    timestamps: timestamps.map((ts) => ({ ayah: ts.ayah, time: ts.time })),
+    timestamps: timestamps.map(serializeTs),
   }
 
   function downloadJSON() {
@@ -15,14 +22,20 @@ export default function ExportPanel({ timestamps, surahNumber, reciter }) {
   }
 
   function downloadCSV() {
-    const header = 'ayah,time\n'
-    const rows = timestamps.map((ts) => `${ts.ayah},${ts.time}`).join('\n')
+    const hasMerged = timestamps.some(ts => (ts.count ?? 1) > 1)
+    const header = hasMerged ? 'ayah,ayahEnd,time\n' : 'ayah,time\n'
+    const rows = timestamps.map((ts) => {
+      const count = ts.count ?? 1
+      return hasMerged
+        ? `${ts.ayah},${count > 1 ? ts.ayah + count - 1 : ''},${ts.time}`
+        : `${ts.ayah},${ts.time}`
+    }).join('\n')
     const blob = new Blob([header + rows], { type: 'text/csv' })
     download(blob, `surah_${surahNumber}_timestamps.csv`)
   }
 
   function downloadJS() {
-    const code = `export const timestamps = ${JSON.stringify(timestamps, null, 2)}\n`
+    const code = `export const timestamps = ${JSON.stringify(timestamps.map(serializeTs), null, 2)}\n`
     const blob = new Blob([code], { type: 'text/javascript' })
     download(blob, `surah_${surahNumber}_timestamps.js`)
   }

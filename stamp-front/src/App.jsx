@@ -87,34 +87,45 @@ export default function App() {
     waveRef.current?.setPlaybackRate(s)
   }
 
+  // Recalculate ayah numbers after sort, respecting each entry's count
+  function renumber(list) {
+    const sorted = [...list].sort((a, b) => a.time - b.time)
+    let n = 1
+    return sorted.map((ts) => {
+      const result = { ...ts, ayah: n }
+      n += ts.count ?? 1
+      return result
+    })
+  }
+
   function handleAddTimestamp() {
     if (!waveRef.current) return
     const rawTime = waveRef.current.getCurrentTime()
     const correctedTime = Math.max(0, rawTime + offset / 1000)
-    const nextAyah = timestamps.length + 1
-    const updated = [...timestamps, { ayah: nextAyah, time: parseFloat(correctedTime.toFixed(3)) }]
-    updated.sort((a, b) => a.time - b.time)
-    const renumbered = updated.map((ts, i) => ({ ...ts, ayah: i + 1 }))
-    setTimestamps(renumbered)
+    const updated = [...timestamps, { ayah: 0, count: 1, time: parseFloat(correctedTime.toFixed(3)) }]
+    setTimestamps(renumber(updated))
   }
 
   function handleUndo() {
-    setTimestamps((prev) => prev.slice(0, -1))
+    setTimestamps((prev) => renumber(prev.slice(0, -1)))
   }
 
   function handleDelete(ayah) {
-    const filtered = timestamps.filter((ts) => ts.ayah !== ayah)
-    const renumbered = filtered.map((ts, i) => ({ ...ts, ayah: i + 1 }))
-    setTimestamps(renumbered)
+    setTimestamps(renumber(timestamps.filter((ts) => ts.ayah !== ayah)))
   }
 
   function handleEdit(ayah, newTime) {
     const updated = timestamps.map((ts) =>
       ts.ayah === ayah ? { ...ts, time: parseFloat(newTime.toFixed(3)) } : ts
     )
-    updated.sort((a, b) => a.time - b.time)
-    const renumbered = updated.map((ts, i) => ({ ...ts, ayah: i + 1 }))
-    setTimestamps(renumbered)
+    setTimestamps(renumber(updated))
+  }
+
+  function handleCountChange(ayah, delta) {
+    const updated = timestamps.map((ts) =>
+      ts.ayah === ayah ? { ...ts, count: Math.max(1, (ts.count ?? 1) + delta) } : ts
+    )
+    setTimestamps(renumber(updated))
   }
 
   function handleSeek(time) {
@@ -280,6 +291,7 @@ export default function App() {
                 onDelete={handleDelete}
                 onEdit={handleEdit}
                 onSeek={handleSeek}
+                onCountChange={handleCountChange}
               />
             </div>
             </div>
