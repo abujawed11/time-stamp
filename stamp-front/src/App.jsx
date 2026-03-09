@@ -18,7 +18,7 @@ export default function App() {
   const [speed, setSpeed] = useState(1)
   const [offset, setOffset] = useState(0)
   const [surahNumber, setSurahNumber] = useState(1)
-  const [reciter, setReciter] = useState('')
+  const [reciter, setReciter] = useState('Alafasy_128kbps')
   const [zoom, setZoom] = useState(0)
   const [showQuranPage, setShowQuranPage] = useState(false)
   const [showManualUpload, setShowManualUpload] = useState(false)
@@ -195,13 +195,15 @@ export default function App() {
           </div>
           <div className="flex items-center gap-1.5">
             <label className="text-gray-400">Reciter:</label>
-            <input
-              type="text"
-              placeholder="e.g. Husary"
+            <select
               value={reciter}
               onChange={(e) => setReciter(e.target.value)}
-              className="w-28 bg-gray-700 text-white px-2 py-1 rounded outline-none focus:ring-1 focus:ring-emerald-500"
-            />
+              className="bg-gray-700 text-white text-sm px-2 py-1 rounded outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+            >
+              <option value="Alafasy_128kbps">Mishary Alafasy</option>
+              <option value="AbdullaahJuhaynee_128kbps">Abdullaah Al-Juhaynee</option>
+              <option value="Abdurrahmaan_As-Sudais_192kbps">Abdurrahmaan As-Sudais</option>
+            </select>
           </div>
 
           {/* Quran page toggle — in header */}

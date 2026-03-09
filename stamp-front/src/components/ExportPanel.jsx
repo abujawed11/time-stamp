@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 export default function ExportPanel({ timestamps, surahNumber, reciter }) {
   const [copied, setCopied] = useState(false)
+  const [saveStatus, setSaveStatus] = useState(null) // null | 'saving' | 'saved' | 'error'
 
   function serializeTs(ts) {
     const count = ts.count ?? 1
@@ -44,6 +45,23 @@ export default function ExportPanel({ timestamps, surahNumber, reciter }) {
     navigator.clipboard.writeText(JSON.stringify(jsonData, null, 2))
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  async function saveToQuranProject() {
+    setSaveStatus('saving')
+    try {
+      const res = await fetch('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ surahNumber, data: jsonData }),
+      })
+      if (!res.ok) throw new Error(await res.text())
+      setSaveStatus('saved')
+      setTimeout(() => setSaveStatus(null), 3000)
+    } catch {
+      setSaveStatus('error')
+      setTimeout(() => setSaveStatus(null), 3000)
+    }
   }
 
   function download(blob, filename) {
@@ -90,6 +108,47 @@ export default function ExportPanel({ timestamps, surahNumber, reciter }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
           </svg>
           JS
+        </button>
+
+        <button
+          onClick={saveToQuranProject}
+          disabled={timestamps.length === 0}
+          className={`flex items-center gap-1.5 text-white text-sm px-3 py-2 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed ${
+            saveStatus === 'saved' ? 'bg-emerald-700' :
+            saveStatus === 'error' ? 'bg-red-700' :
+            'bg-emerald-800 hover:bg-emerald-700'
+          }`}
+        >
+          {saveStatus === 'saving' ? (
+            <>
+              <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+              </svg>
+              Saving...
+            </>
+          ) : saveStatus === 'saved' ? (
+            <>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              Saved!
+            </>
+          ) : saveStatus === 'error' ? (
+            <>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              Error
+            </>
+          ) : (
+            <>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+              </svg>
+              Save to Quran Project
+            </>
+          )}
         </button>
 
         <button
