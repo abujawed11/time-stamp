@@ -298,7 +298,7 @@ export default function App() {
 
             {/* ── Right: Quran page sticky sidebar ── */}
             {showQuranPage && (
-              <div className="w-[420px] shrink-0 sticky top-4 self-start">
+              <div className="w-120 shrink-0 sticky top-4 self-start">
                 <QuranPageViewer surahStartPage={SURAH_START_PAGES[surahNumber] ?? 1} />
               </div>
             )}

@@ -25,36 +25,41 @@ export default function QuranPageViewer({ surahStartPage }) {
   return (
     <div className="bg-gray-800 rounded-xl overflow-hidden flex flex-col">
 
-      {/* ── Surah selector ── */}
-      <div className="px-3 pt-2 pb-1 border-b border-gray-700">
-        <label className="text-gray-500 text-xs block mb-1">Surah</label>
-        <select
-          value={meta.surahNum}
-          onChange={(e) => goTo(SURAHS[Number(e.target.value)].page)}
-          className="w-full bg-gray-700 text-white text-sm px-2 py-1.5 rounded outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-        >
-          {SURAHS.filter(Boolean).map((s) => (
-            <option key={s.number} value={s.number}>
-              {s.number}. {s.nameEn} — {s.nameAr}
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* ── Surah + Juz selectors in one row ── */}
+      <div className="flex gap-2 px-3 pt-2 pb-2 border-b border-gray-700">
 
-      {/* ── Juz selector ── */}
-      <div className="px-3 pt-2 pb-1 border-b border-gray-700">
-        <label className="text-gray-500 text-xs block mb-1">Juz</label>
-        <select
-          value={meta.juz}
-          onChange={(e) => goTo(JUZS[Number(e.target.value)].page)}
-          className="w-full bg-gray-700 text-white text-sm px-2 py-1.5 rounded outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-        >
-          {JUZS.filter(Boolean).map((j) => (
-            <option key={j.number} value={j.number}>
-              Juz {j.number} — {j.label}
-            </option>
-          ))}
-        </select>
+        {/* Surah */}
+        <div className="flex-1 min-w-0">
+          <label className="text-gray-500 text-xs block mb-1">Surah</label>
+          <select
+            value={meta.surahNum}
+            onChange={(e) => goTo(SURAHS[Number(e.target.value)].page)}
+            className="w-full bg-gray-700 text-white text-sm px-2 py-1.5 rounded outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+          >
+            {SURAHS.filter(Boolean).map((s) => (
+              <option key={s.number} value={s.number}>
+                {s.number}. {s.nameEn} — {s.nameAr}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Juz */}
+        <div className="w-32 shrink-0">
+          <label className="text-gray-500 text-xs block mb-1">Juz</label>
+          <select
+            value={meta.juz}
+            onChange={(e) => goTo(JUZS[Number(e.target.value)].page)}
+            className="w-full bg-gray-700 text-white text-sm px-2 py-1.5 rounded outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+          >
+            {JUZS.filter(Boolean).map((j) => (
+              <option key={j.number} value={j.number}>
+                Juz {j.number} — {j.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
       </div>
 
       {/* ── Page navigation ── */}
