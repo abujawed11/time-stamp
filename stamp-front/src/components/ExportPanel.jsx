@@ -1,8 +1,53 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 
-export default function ExportPanel({ timestamps, surahNumber, reciter, onSavedToProject }) {
+export default function ExportPanel({ timestamps, surahNumber, reciter, onSavedToProject, onImport }) {
   const [copied, setCopied] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null) // null | 'saving' | 'saved' | 'error'
+  const [importError, setImportError] = useState(null)
+  const [showPaste, setShowPaste] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+  const fileInputRef = useRef(null)
+
+  function parseAndLoad(text) {
+    const json = JSON.parse(text)
+    if (!Array.isArray(json.timestamps)) throw new Error('Invalid format: missing timestamps array')
+    return json.timestamps.map(ts => ({
+      ayah: ts.ayah,
+      time: ts.time,
+      count: ts.ayahEnd ? ts.ayahEnd - ts.ayah + 1 : 1,
+    }))
+  }
+
+  function handlePasteLoad() {
+    try {
+      const parsed = parseAndLoad(pasteText)
+      onImport(parsed)
+      setPasteText('')
+      setShowPaste(false)
+      setImportError(null)
+    } catch (err) {
+      setImportError(err.message)
+      setTimeout(() => setImportError(null), 4000)
+    }
+  }
+
+  function handleImport(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      try {
+        const parsed = parseAndLoad(ev.target.result)
+        onImport(parsed)
+        setImportError(null)
+      } catch (err) {
+        setImportError(err.message)
+        setTimeout(() => setImportError(null), 4000)
+      }
+    }
+    reader.readAsText(file)
+    e.target.value = ''
+  }
 
   function serializeTs(ts) {
     const count = ts.count ?? 1
@@ -78,6 +123,26 @@ export default function ExportPanel({ timestamps, surahNumber, reciter, onSavedT
     <div className="bg-gray-800 rounded-xl p-4 space-y-3">
       <h2 className="text-gray-200 font-semibold text-sm uppercase tracking-wide">Export</h2>
       <div className="flex flex-wrap gap-2">
+        {/* Import JSON */}
+        <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="flex items-center gap-1.5 bg-gray-600 hover:bg-gray-500 text-white text-sm px-3 py-2 rounded-lg transition"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          Import JSON
+        </button>
+        <button
+          onClick={() => { setShowPaste(v => !v); setImportError(null) }}
+          className={`flex items-center gap-1.5 text-white text-sm px-3 py-2 rounded-lg transition ${showPaste ? 'bg-gray-500' : 'bg-gray-600 hover:bg-gray-500'}`}
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          Paste JSON
+        </button>
         <button
           onClick={downloadJSON}
           disabled={timestamps.length === 0}
@@ -174,6 +239,38 @@ export default function ExportPanel({ timestamps, surahNumber, reciter, onSavedT
           )}
         </button>
       </div>
+      {showPaste && (
+        <div className="space-y-2">
+          <textarea
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder='Paste JSON here, e.g. {"surah":1,"timestamps":[...]}'
+            rows={5}
+            className="w-full bg-gray-700 text-gray-200 text-xs font-mono px-3 py-2 rounded-lg outline-none focus:ring-1 focus:ring-emerald-500 resize-y placeholder-gray-500"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={handlePasteLoad}
+              disabled={!pasteText.trim()}
+              className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm px-3 py-1.5 rounded-lg transition"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              Load
+            </button>
+            <button
+              onClick={() => { setShowPaste(false); setPasteText(''); setImportError(null) }}
+              className="text-gray-400 hover:text-white text-sm px-3 py-1.5 rounded-lg transition"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {importError && (
+        <p className="text-red-400 text-xs">{importError}</p>
+      )}
     </div>
   )
 }

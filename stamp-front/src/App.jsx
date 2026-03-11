@@ -423,6 +423,7 @@ export default function App() {
                   surahNumber={surahNumber}
                   reciter={reciter}
                   onSavedToProject={() => clearProgress(surahNumber)}
+                  onImport={(parsed) => setTimestamps(renumber(parsed))}
                 />
               </div>
               <TimestampList
